@@ -25,15 +25,18 @@ const CABECERAS = {
     'Gramos modelo', 'Desperdicio %', 'Gramos con desperdicio', 'Costo filamento (Q)', 'Minutos', 'Horas', 'Perfil',
     'Potencia (W)', 'kWh', 'Tarifa (Q/kWh)', 'Costo electricidad (Q)', 'Costo directo (Q)', 'Margen %', 'Precio sugerido (Q)', 'Notas'],
   Filamento: ['ID impresión', 'Registrado', 'Fecha impresión', 'Proyecto / cliente', 'Ubicación', 'Cabezal', 'Material',
-    'Gramos modelo', 'Gramos con desperdicio', 'Precio rollo (Q)', 'Peso rollo (g)', 'Costo (Q)'],
+    'Gramos modelo', 'Gramos con desperdicio', 'Precio rollo (Q)', 'Peso rollo (g)', 'Costo (Q)', 'Proveedor', 'Color'],
   Ubicaciones: ['Ubicación', 'Distribuidora', 'Total factura (Q)', 'kWh', 'Tarifa (Q/kWh)', 'Período', 'Actualizado'],
   'Historial tarifas': ['Registrado', 'Ubicación', 'Distribuidora', 'Total factura (Q)', 'kWh', 'Tarifa (Q/kWh)', 'Período'],
-  Materiales: ['Material', 'Precio rollo (Q)', 'Peso rollo (g)', 'Actualizado']
+  Materiales: ['Clave', 'Material', 'Proveedor', 'Precio rollo (Q)', 'Peso rollo (g)', 'Actualizado']
 };
 
 // ---------- Configuración inicial ----------
 function setup() {
   const ss = SpreadsheetApp.getActive();
+  // La hoja Materiales cambió de formato (v2): si tiene el formato anterior, se limpia.
+  const mOld = ss.getSheetByName(HOJAS.materiales);
+  if (mOld && mOld.getRange('A1').getValue() !== 'Clave') mOld.clear();
   Object.keys(CABECERAS).forEach(function (nombre) {
     let sh = ss.getSheetByName(nombre) || ss.insertSheet(nombre);
     const h = CABECERAS[nombre];
@@ -90,7 +93,9 @@ function setup() {
   res.getRange('H1').setValue('Por ubicación').setFontWeight('bold');
   res.getRange('H2').setFormula('=IFERROR(QUERY(Registro!A:W,"select F, count(A), sum(N), sum(Q), sum(S) where A is not null group by F label count(A) \'Impresiones\', sum(N) \'Horas\', sum(Q) \'kWh\', sum(S) \'Electricidad (Q)\'",1),"Sin registros")');
   res.getRange('N1').setValue('Por material').setFontWeight('bold');
-  res.getRange('N2').setFormula('=IFERROR(QUERY(Filamento!A:L,"select G, sum(I), sum(L) where A is not null group by G label sum(I) \'Gramos consumidos\', sum(L) \'Costo (Q)\'",1),"Sin registros")');
+  res.getRange('N2').setFormula('=IFERROR(QUERY(Filamento!A:N,"select G, sum(I), sum(L) where A is not null group by G label sum(I) \'Gramos consumidos\', sum(L) \'Costo (Q)\'",1),"Sin registros")');
+  res.getRange('R1').setValue('Por material, color y proveedor').setFontWeight('bold');
+  res.getRange('R2').setFormula('=IFERROR(QUERY(Filamento!A:N,"select G, N, M, count(A), sum(I), sum(L) where A is not null group by G, N, M label N \'Color\', M \'Proveedor\', count(A) \'Usos\', sum(I) \'Gramos consumidos\', sum(L) \'Costo (Q)\'",1),"Sin registros")');
 
   const def = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0) ss.deleteSheet(def);
@@ -103,7 +108,7 @@ function doGet(e) {
     return { nombre: r[0], distribuidora: r[1], total: r[2], kwh: r[3], qkwh: r[4], periodo: r[5] };
   });
   const mats = filas(ss.getSheetByName(HOJAS.materiales)).map(function (r) {
-    return { material: r[0], precio: r[1], peso: r[2] };
+    return { material: r[1], proveedor: r[2], precio: r[3], peso: r[4] };
   });
   return json({ ok: true, ubicaciones: ubic, materiales: mats });
 }
@@ -139,8 +144,11 @@ function doPost(e) {
       ]);
       const shF = ss.getSheetByName(HOJAS.filamento), shM = ss.getSheetByName(HOJAS.materiales);
       (b.filamentos || []).forEach(function (f) {
-        shF.appendRow([id, ahora, fecha, p.proyecto, p.ubicacion, f.slot, f.material, n(f.gramos), n(f.gramosConDesperdicio), n(f.precioRollo), n(f.pesoRollo), n(f.costo)]);
-        if (n(f.precioRollo) > 0) upsert(shM, f.material, [f.material, n(f.precioRollo), n(f.pesoRollo) || 1000, ahora]);
+        shF.appendRow([id, ahora, fecha, p.proyecto, p.ubicacion, f.slot, f.material, n(f.gramos), n(f.gramosConDesperdicio), n(f.precioRollo), n(f.pesoRollo), n(f.costo), f.proveedor || '', f.color || '']);
+        if (n(f.precioRollo) > 0) {
+          const clave = f.material + '|' + String(f.proveedor || '').trim().toLowerCase();
+          upsert(shM, clave, [clave, f.material, f.proveedor || '', n(f.precioRollo), n(f.pesoRollo) || 1000, ahora]);
+        }
       });
       return json({ ok: true, id: id });
     }

@@ -49,7 +49,7 @@ Sin el paso B, el formulario ya calcula costos, pero no guarda nada (aparece com
 ## Cómo se usa
 
 1. **Ubicación:** la primera vez, usa **+ Nueva ubicación** y sube el PDF de la factura (EEGSA o Energuate). Si no lo puede leer, escribe a mano el total en Q y los kWh. Tarifa efectiva = total ÷ kWh.
-2. **Filamento:** elige el material, escribe el precio del rollo en Q y los gramos de "Total Filament" del slicer. Si usaste varios cabezales, agrega hasta 4 filamentos.
+2. **Filamento:** elige el material, el proveedor y el color, el precio del rollo en Q y los gramos de "Total Filament" del slicer. El precio se recuerda por material + proveedor. Si usaste varios cabezales, agrega hasta 4 filamentos.
 3. **Tiempo:** pega el "Total time" del slicer tal cual (ej. `6h25m`).
 4. **Perfil:** 250 W para PLA/PETG o 550 W para materiales de ingeniería con la cámara a 65 °C. Son estimaciones: cuando midas la máquina con un medidor de enchufe, elige "Medido" y escribe los watts reales.
 5. **Registrar:** escribe el PIN (se recuerda en ese navegador) → **Registrar impresión**.
@@ -59,12 +59,12 @@ Sin el paso B, el formulario ya calcula costos, pero no guarda nada (aparece com
 | Pestaña | Contenido |
 |---|---|
 | Registro | Una fila por impresión: proyecto, ubicación, máquina, gramos, tiempo, kWh, costos y precio sugerido |
-| Filamento | Una fila por material usado en cada impresión (control de consumo de rollos) |
+| Filamento | Una fila por material usado en cada impresión, con proveedor y color (control de consumo de rollos) |
 | Ubicaciones | La tarifa vigente de cada sede |
 | Historial tarifas | Cada factura cargada, para ver cómo cambia la tarifa mes a mes |
 | Materiales | El último precio por rollo de cada material, compartido entre computadoras |
 | Comparación | Cuánto habría costado la electricidad de todo lo registrado en cada ubicación y la diferencia contra la más barata |
-| Resumen | Totales por proyecto, por ubicación y por material |
+| Resumen | Totales por proyecto, por ubicación, por material y por material + color + proveedor |
 
 ## Notas
 

@@ -33,10 +33,10 @@ button:hover{border-color:var(--dim)}
 button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
 button.primary:disabled{opacity:.45;cursor:not-allowed}
 button.link{background:none;border:none;color:var(--brand);padding:0;font-size:12px}
-.fil{display:grid;grid-template-columns:1.2fr 1fr .8fr 1fr 28px;gap:8px;align-items:end;padding:10px 0;border-top:1px dashed var(--hair)}
+.fil{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;align-items:end;padding:12px 30px 14px 0;border-top:1px dashed var(--hair)}
 .fil:first-of-type{border-top:none}
-@media(max-width:600px){.fil{grid-template-columns:1fr 1fr}.fil .x{grid-column:2;justify-self:end}}
-.fil .x{background:none;border:none;color:var(--dim);font-size:18px;padding:6px 0}
+@media(max-width:600px){.fil{grid-template-columns:1fr 1fr}}
+.fil .x{position:absolute;top:34px;right:0;background:none;border:none;color:var(--dim);font-size:18px;padding:4px 6px}
 .tag{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .res{position:sticky;top:12px}
 .big{font-size:34px;font-weight:500;letter-spacing:-.02em;margin:2px 0 0}
@@ -187,6 +187,8 @@ tr.cur td:first-child::after{content:" ●";color:var(--brand)}
   </div>
 </div>
 
+<datalist id="proveedores"></datalist>
+<datalist id="colores"><option value="Negro"><option value="Blanco"><option value="Gris"><option value="Plata"><option value="Rojo"><option value="Naranja"><option value="Amarillo"><option value="Verde"><option value="Azul"><option value="Morado"><option value="Rosado"><option value="Café"><option value="Transparente"><option value="Natural"></datalist>
 <template id="tplFil">
   <div class="fil">
     <div><label><span class="tag"></span>Material</label>
@@ -194,6 +196,8 @@ tr.cur td:first-child::after{content:" ●";color:var(--brand)}
         <option>PLA</option><option>PLA-CF</option><option>PETG</option><option>PETG-CF</option><option>ABS</option><option>ASA</option>
         <option>ASA-CF</option><option>TPU</option><option>PA-CF</option><option>PAHT-CF</option><option>PC</option><option>PVA</option><option>HIPS</option><option>Otro</option>
       </select></div>
+    <div><label>Proveedor / marca</label><input class="prov" list="proveedores" placeholder="Ej. Flashforge"></div>
+    <div><label>Color</label><input class="color" list="colores" placeholder="Ej. Negro"></div>
     <div><label>Precio del rollo (Q)</label><input class="precio" type="number" min="0" step="0.01" placeholder="Ej. 185"></div>
     <div><label>Peso rollo (g)</label><input class="peso" type="number" min="1" step="1" value="1000"></div>
     <div><label>Gramos usados</label><input class="gramos" placeholder="Ej. 50.86"></div>
@@ -215,7 +219,11 @@ const LS = {
 
 // ---------- Estado ----------
 let ubicaciones = LS.get("ubicaciones", []);   // [{nombre, distribuidora, qkwh, total, kwh, periodo}]
-let precios = LS.get("precios", {});           // {PLA:{precio, peso}}
+let precios = LS.get("precios", {});           // {"PLA|flashforge":{precio, peso}, "PLA":{...}}
+let proveedores = LS.get("proveedores", []);
+const keyP = (mat, prov) => mat + "|" + String(prov||"").trim().toLowerCase();
+function renderProveedores(){ const d = $("proveedores"); d.innerHTML = ""; proveedores.forEach(p => { const o = document.createElement("option"); o.value = p; d.appendChild(o); }); }
+function addProveedor(p){ p = String(p||"").trim(); if (p && !proveedores.some(x => x.toLowerCase() === p.toLowerCase())) { proveedores.push(p); proveedores.sort(); LS.set("proveedores", proveedores); renderProveedores(); } }
 
 // ---------- Utilidades ----------
 const num = v => { if (v === null || v === undefined) return NaN; const s = String(v).replace(/[^\d.,-]/g,"").replace(/,(?=\d{3}\b)/g,"").replace(",","."); return s === "" ? NaN : parseFloat(s); };
@@ -259,11 +267,14 @@ function addFil(data){
   const node = $("tplFil").content.firstElementChild.cloneNode(true);
   const i = box.children.length;
   node.querySelector(".tag").style.background = COLORS[i];
-  const mat = node.querySelector(".mat"), pre = node.querySelector(".precio"), pes = node.querySelector(".peso");
+  const mat = node.querySelector(".mat"), pre = node.querySelector(".precio"), pes = node.querySelector(".peso"), prov = node.querySelector(".prov");
   if (data && data.material) mat.value = data.material;
-  const fill = () => { const p = precios[mat.value]; if (p){ pre.value = p.precio ?? ""; pes.value = p.peso || 1000; } };
+  const fill = () => { const p = precios[keyP(mat.value, prov.value)] || precios[mat.value]; if (p){ pre.value = p.precio ?? ""; pes.value = p.peso || 1000; } };
   fill();
   mat.addEventListener("change", () => { fill(); calc(); });
+  prov.addEventListener("change", () => { fill(); calc(); });
+  const recordar = () => { const v = { precio: num(pre.value), peso: num(pes.value) || 1000 }; if (isFinite(v.precio)) { precios[keyP(mat.value, prov.value)] = v; precios[mat.value] = v; LS.set("precios", precios); } addProveedor(prov.value); };
+  pre.addEventListener("change", recordar); pes.addEventListener("change", recordar);
   node.querySelectorAll("input").forEach(el => el.addEventListener("input", calc));
   node.querySelector(".x").addEventListener("click", () => { if (box.children.length > 1){ node.remove(); recolor(); calc(); } });
   box.appendChild(node); recolor(); calc();
@@ -273,6 +284,8 @@ function getFils(){
   return [...$("fils").children].map((n,i) => ({
     slot: i+1,
     material: n.querySelector(".mat").value,
+    proveedor: n.querySelector(".prov").value.trim(),
+    color: n.querySelector(".color").value.trim(),
     precio: num(n.querySelector(".precio").value),
     peso: num(n.querySelector(".peso").value) || 1000,
     gramos: num(n.querySelector(".gramos").value)
@@ -449,7 +462,7 @@ async function cargarDatos(){
     const j = await r.json();
     if (j.ok){
       if (Array.isArray(j.ubicaciones)) { ubicaciones = j.ubicaciones.filter(u => u.nombre).map(u => ({...u, qkwh: num(u.qkwh)})); LS.set("ubicaciones", ubicaciones); }
-      if (j.materiales) { j.materiales.forEach(m => { if (m.material && isFinite(num(m.precio))) precios[m.material] = { precio: num(m.precio), peso: num(m.peso) || 1000 }; }); LS.set("precios", precios); }
+      if (j.materiales) { j.materiales.forEach(m => { if (m.material && isFinite(num(m.precio))) { const v = { precio: num(m.precio), peso: num(m.peso) || 1000 }; precios[keyP(m.material, m.proveedor)] = v; if (!precios[m.material]) precios[m.material] = v; addProveedor(m.proveedor); } }); LS.set("precios", precios); }
       renderUbicaciones();
       [...$("fils").children].forEach(n => n.querySelector(".mat").dispatchEvent(new Event("change")));
       $("mode").textContent = "Conectado a Google Sheets"; $("mode").classList.add("on");
@@ -463,13 +476,13 @@ async function registrar(){
   if (!L.gramos) return showMsg(msg, "err", "Ingresa los gramos de al menos un filamento.");
   if (!isFinite(L.min)) return showMsg(msg, "err", "Ingresa el tiempo de impresión.");
   if (!L.u || !isFinite(L.qkwh)) return showMsg(msg, "err", "Elige una ubicación con tarifa.");
-  const fils = L.fils.filter(f => isFinite(f.gramos)).map(f => ({ slot: f.slot, material: f.material, gramos: f.gramos, gramosConDesperdicio: f.gramos*(1+L.w), precioRollo: f.precio, pesoRollo: f.peso, costo: f.costo || 0 }));
+  const fils = L.fils.filter(f => isFinite(f.gramos)).map(f => ({ slot: f.slot, material: f.material, proveedor: f.proveedor, color: f.color, gramos: f.gramos, gramosConDesperdicio: f.gramos*(1+L.w), precioRollo: f.precio, pesoRollo: f.peso, costo: f.costo || 0 }));
   const body = {
     tipo: "impresion",
     impresion: {
       fecha: $("fecha").value, proyecto: $("proyecto").value.trim(), pieza: $("pieza").value.trim(),
       ubicacion: L.u.nombre, maquina: $("maquina").value.trim(),
-      materiales: fils.map(f => f.material + " " + f.gramos.toFixed(1) + " g").join("; "),
+      materiales: fils.map(f => [f.material, f.color, f.proveedor ? "(" + f.proveedor + ")" : ""].filter(Boolean).join(" ") + " " + f.gramos.toFixed(1) + " g").join("; "),
       gramos: L.gramos, desperdicioPct: L.w*100, gramosConDesperdicio: L.gramos*(1+L.w),
       costoFilamento: L.filCost + L.despCost, minutos: L.min, perfil: $("perfil").selectedOptions[0].textContent,
       watts: L.watts, kwh: L.kwh, qkwh: L.qkwh, costoElectricidad: L.elec, costoDirecto: L.dir,
@@ -481,8 +494,7 @@ async function registrar(){
   try {
     await api(body);
     // recordar precios usados
-    const precioUpd = [];
-    L.fils.forEach(f => { if (isFinite(f.precio)) { precios[f.material] = { precio: f.precio, peso: f.peso }; precioUpd.push({material: f.material, precio: f.precio, peso: f.peso}); } });
+    L.fils.forEach(f => { if (isFinite(f.precio)) { const v = { precio: f.precio, peso: f.peso }; precios[f.material] = v; precios[keyP(f.material, f.proveedor)] = v; } addProveedor(f.proveedor); });
     LS.set("precios", precios);
     showMsg(msg, "ok", "Impresión registrada · " + q(L.dir) + ".");
     [...$("fils").children].forEach(n => n.querySelector(".gramos").value = "");
@@ -513,6 +525,7 @@ $("btnRegistrar").addEventListener("click", registrar);
 
 const pf = LS.get("perfil", "250"); $("perfil").value = pf; $("watts").value = pf !== "custom" ? pf : LS.get("watts", "250");
 if (URL_API) $("mode").textContent = "Conectando…";
+renderProveedores();
 addFil();
 renderUbicaciones();
 cargarDatos();
