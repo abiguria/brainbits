@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Costo de impresión 3D · brainbits</title>
+<script src="config.js"></script>
+<style>
+:root{
+  --bg:#0c0d0b;--panel:#131511;--p2:#171a14;--ink:#ece7da;--dim:#8a877c;--hair:#272a22;
+  --brand:#F82F04;--good:#7a9e6e;--mod:#d6a14e;--bad:#c9603f;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:15px;line-height:1.4}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 18px 48px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--hair);padding-bottom:14px;margin-bottom:20px}
+header h1{font-size:22px;font-weight:500;margin:0;letter-spacing:-.01em}
+header h1 b{color:var(--brand);font-weight:500}
+.mode{font-size:12px;color:var(--dim);border:1px solid var(--hair);padding:4px 10px;border-radius:20px}
+.mode.on{color:var(--good);border-color:var(--good)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:16px 16px 18px;margin-bottom:16px}
+section h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:500;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:10px}
+label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+input,select,textarea{width:100%;background:var(--p2);color:var(--ink);border:1px solid var(--hair);border-radius:6px;padding:8px 10px;font:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand)}
+textarea{min-height:56px;resize:vertical}
+.hint{font-size:12px;color:var(--dim);margin-top:4px}
+button{font:inherit;cursor:pointer;border-radius:6px;padding:8px 14px;border:1px solid var(--hair);background:var(--p2);color:var(--ink)}
+button:hover{border-color:var(--dim)}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+button.link{background:none;border:none;color:var(--brand);padding:0;font-size:12px}
+.fil{display:grid;grid-template-columns:1.2fr 1fr .8fr 1fr 28px;gap:8px;align-items:end;padding:10px 0;border-top:1px dashed var(--hair)}
+.fil:first-of-type{border-top:none}
+@media(max-width:600px){.fil{grid-template-columns:1fr 1fr}.fil .x{grid-column:2;justify-self:end}}
+.fil .x{background:none;border:none;color:var(--dim);font-size:18px;padding:6px 0}
+.tag{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.res{position:sticky;top:12px}
+.big{font-size:34px;font-weight:500;letter-spacing:-.02em;margin:2px 0 0}
+.big small{font-size:14px;color:var(--dim);font-weight:400}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--hair);font-size:14px}
+.kv span:first-child{color:var(--dim)}
+.kv.total{border-bottom:none;font-weight:500}
+.kv.sale span:last-child{color:var(--brand)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--hair)}
+th{color:var(--dim);font-weight:400;font-size:12px}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.best td{color:var(--good)}
+tr.cur td:first-child::after{content:" ●";color:var(--brand)}
+.panel{background:var(--p2);border:1px solid var(--hair);border-radius:8px;padding:12px;margin-top:10px}
+.msg{font-size:13px;padding:8px 10px;border-radius:6px;margin-top:10px;display:none}
+.msg.ok{display:block;background:rgba(122,158,110,.12);color:var(--good)}
+.msg.err{display:block;background:rgba(201,96,63,.12);color:var(--bad)}
+.msg.warn{display:block;background:rgba(214,161,78,.12);color:var(--mod)}
+.hidden{display:none!important}
+.drop{border:1px dashed var(--dim);border-radius:8px;padding:14px;text-align:center;color:var(--dim);font-size:13px;cursor:pointer}
+.drop:hover{border-color:var(--brand);color:var(--ink)}
+.foot{font-size:11px;color:var(--dim);margin-top:24px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Costo de impresión 3D <b>/</b> brainbits</h1>
+    <span id="mode" class="mode">Modo local</span>
+  </header>
+
+  <div class="grid">
+    <div>
+      <!-- 1. Trabajo -->
+      <section>
+        <h2>1 · Trabajo</h2>
+        <div class="row">
+          <div><label for="proyecto">Proyecto / cliente</label><input id="proyecto" placeholder="Ej. STEM Racing – Equipo 1"></div>
+          <div><label for="pieza">Pieza / archivo</label><input id="pieza" placeholder="Ej. carro_v3.3mf"></div>
+          <div><label for="fecha">Fecha de impresión</label><input id="fecha" type="date"></div>
+        </div>
+      </section>
+
+      <!-- 2. Ubicación -->
+      <section>
+        <h2>2 · Ubicación y máquina <button class="link" id="btnNuevaUbic" type="button">+ Nueva ubicación</button></h2>
+        <div class="row">
+          <div><label for="ubicacion">Ubicación</label><select id="ubicacion"></select></div>
+          <div><label for="maquina">Máquina</label><input id="maquina" value="Creator 5 Pro #1" list="maquinas"><datalist id="maquinas"><option value="Creator 5 Pro #1"><option value="Creator 5 Pro #2"></datalist></div>
+          <div><label>Tarifa efectiva</label><input id="tarifaShow" readonly><div class="hint" id="tarifaInfo"></div></div>
+        </div>
+        <button type="button" id="btnFactura">Actualizar tarifa con factura</button>
+
+        <div id="panelFactura" class="panel hidden">
+          <div class="row">
+            <div><label for="fUbic">Nombre de la ubicación</label><input id="fUbic" placeholder="Ej. Oficina TORUS"></div>
+            <div><label for="fDist">Distribuidora</label>
+              <select id="fDist"><option>EEGSA</option><option>Energuate</option><option>Empresa municipal</option><option>Otra</option></select></div>
+          </div>
+          <div class="drop" id="drop">Arrastra aquí el PDF de la factura o haz clic para elegirlo<br><span style="font-size:11px">Se lee en tu navegador; el PDF no se sube a ningún lado.</span></div>
+          <input type="file" id="pdfFile" accept="application/pdf" class="hidden">
+          <div id="pdfMsg" class="msg"></div>
+          <div class="row" style="margin-top:10px">
+            <div><label for="fTotal">Total facturado (Q)</label><input id="fTotal" type="number" step="0.01" min="0" placeholder="Ej. 812.40"></div>
+            <div><label for="fKwh">Consumo del período (kWh)</label><input id="fKwh" type="number" step="1" min="0" placeholder="Ej. 540"></div>
+            <div><label for="fPeriodo">Período</label><input id="fPeriodo" placeholder="Ej. Nov 2026"></div>
+          </div>
+          <div class="hint">Tarifa efectiva = total ÷ kWh. Incluye cargo fijo, IVA y tasa de alumbrado, así que es lo que realmente pagas por kWh. <b id="fResult"></b></div>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button class="primary" type="button" id="btnGuardarTarifa">Guardar tarifa</button>
+            <button type="button" id="btnCancelFactura">Cancelar</button>
+          </div>
+          <div id="tarifaMsg" class="msg"></div>
+        </div>
+      </section>
+
+      <!-- 3. Filamentos -->
+      <section>
+        <h2>3 · Filamento <button class="link" id="btnAddFil" type="button">+ Agregar filamento (máx. 4)</button></h2>
+        <div id="fils"></div>
+        <div class="row" style="margin-top:6px">
+          <div><label for="desperdicio">Desperdicio (%)</label><input id="desperdicio" type="number" min="0" max="100" step="1" value="10"><div class="hint">Purga, torre de limpieza, pruebas y fallas.</div></div>
+        </div>
+        <div class="hint">Los gramos salen de "Total Filament" en Orca-Flashforge. El precio por rollo se recuerda para la próxima vez.</div>
+      </section>
+
+      <!-- 4. Tiempo y energía -->
+      <section>
+        <h2>4 · Tiempo y energía</h2>
+        <div class="row">
+          <div><label for="tiempo">Tiempo de impresión</label><input id="tiempo" placeholder="Ej. 6h25m"><div class="hint" id="tiempoHint">Pega el "Total time" del slicer.</div></div>
+          <div><label for="perfil">Perfil de consumo</label>
+            <select id="perfil">
+              <option value="250">PLA/PETG · 250 W</option>
+              <option value="550">Ingeniería + cámara · 550 W</option>
+              <option value="custom">Medido / personalizado</option>
+            </select></div>
+          <div><label for="watts">Potencia promedio (W)</label><input id="watts" type="number" min="0" step="10" value="250"><div class="hint">Máx. de la Creator 5 Pro: 1,200 W.</div></div>
+        </div>
+        <div class="hint">Los perfiles son estimaciones. Cuando midas la máquina con un medidor de enchufe, usa "Medido".</div>
+      </section>
+
+      <!-- 5. Precio -->
+      <section>
+        <h2>5 · Precio de venta (opcional)</h2>
+        <div class="row">
+          <div><label for="margen">Margen sobre costo (%)</label><input id="margen" type="number" min="0" step="5" value="0"></div>
+          <div><label for="notas">Notas</label><textarea id="notas" placeholder="Opcional"></textarea></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Resultados -->
+    <div class="res">
+      <section>
+        <h2>Costo directo</h2>
+        <div class="big" id="rTotal">Q 0.00</div>
+        <div class="hint" id="rPorGramo"></div>
+        <div style="margin-top:12px">
+          <div class="kv"><span>Filamento modelo</span><span id="rFil">—</span></div>
+          <div class="kv"><span>Desperdicio</span><span id="rDesp">—</span></div>
+          <div class="kv"><span>Electricidad</span><span id="rElec">—</span></div>
+          <div class="kv"><span>Energía consumida</span><span id="rKwh">—</span></div>
+          <div class="kv"><span>Costo eléctrico por minuto</span><span id="rMin">—</span></div>
+          <div class="kv total"><span>Costo directo</span><span id="rDir">—</span></div>
+          <div class="kv sale hidden" id="kvVenta"><span>Precio sugerido</span><span id="rVenta">—</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>Este trabajo en cada ubicación</h2>
+        <div id="cmpBox"><div class="hint">Registra la tarifa de al menos dos ubicaciones para comparar.</div></div>
+      </section>
+
+      <section>
+        <h2>Registrar</h2>
+        <div id="pinBox"><label for="pin">PIN de acceso</label><input id="pin" type="password" autocomplete="off" placeholder="PIN"></div>
+        <button class="primary" id="btnRegistrar" type="button" style="width:100%;margin-top:10px">Registrar impresión</button>
+        <div id="regMsg" class="msg"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="foot">
+    Electricidad = potencia promedio × tiempo × tarifa efectiva de la ubicación. Filamento = gramos × (1 + desperdicio) × precio del rollo ÷ peso del rollo.
+    Potencia máxima publicada por Flashforge para la Creator 5 Pro: 1,200 W (100–120 V / 200–240 V, 50/60 Hz).
+  </div>
+</div>
+
+<template id="tplFil">
+  <div class="fil">
+    <div><label><span class="tag"></span>Material</label>
+      <select class="mat">
+        <option>PLA</option><option>PLA-CF</option><option>PETG</option><option>PETG-CF</option><option>ABS</option><option>ASA</option>
+        <option>ASA-CF</option><option>TPU</option><option>PA-CF</option><option>PAHT-CF</option><option>PC</option><option>PVA</option><option>HIPS</option><option>Otro</option>
+      </select></div>
+    <div><label>Precio del rollo (Q)</label><input class="precio" type="number" min="0" step="0.01" placeholder="Ej. 185"></div>
+    <div><label>Peso rollo (g)</label><input class="peso" type="number" min="1" step="1" value="1000"></div>
+    <div><label>Gramos usados</label><input class="gramos" placeholder="Ej. 50.86"></div>
+    <button class="x" type="button" title="Quitar">×</button>
+  </div>
+</template>
+
+<script>
+(function(){
+"use strict";
+const CFG = window.BRAINBITS_CONFIG || {};
+const URL_API = (CFG.SCRIPT_URL || "").trim();
+const COLORS = ["#F82F04","#d6a14e","#7a9e6e","#8fa3c9"];
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem("bb3d_"+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("bb3d_"+k, JSON.stringify(v)); }catch(e){} }
+};
+
+// ---------- Estado ----------
+let ubicaciones = LS.get("ubicaciones", []);   // [{nombre, distribuidora, qkwh, total, kwh, periodo}]
+let precios = LS.get("precios", {});           // {PLA:{precio, peso}}
+
+// ---------- Utilidades ----------
+const num = v => { if (v === null || v === undefined) return NaN; const s = String(v).replace(/[^\d.,-]/g,"").replace(/,(?=\d{3}\b)/g,"").replace(",","."); return s === "" ? NaN : parseFloat(s); };
+const q = (v, d=2) => isFinite(v) ? "Q " + v.toLocaleString("es-GT",{minimumFractionDigits:d,maximumFractionDigits:d}) : "—";
+function parseTiempo(s){
+  s = String(s||"").toLowerCase().trim();
+  if (!s) return NaN;
+  if (/^\d+([.,]\d+)?$/.test(s)) return num(s);               // minutos
+  if (/^\d+:\d{1,2}$/.test(s)){ const [h,m] = s.split(":").map(Number); return h*60+m; }
+  let min = 0, ok = false, m;
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*d/))) { min += num(m[1])*1440; ok = true; }
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*h/))) { min += num(m[1])*60; ok = true; }
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*m(?!s)/))) { min += num(m[1]); ok = true; }
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*s/))) { min += num(m[1])/60; ok = true; }
+  return ok ? min : NaN;
+}
+function fmtMin(min){ if(!isFinite(min)) return ""; const h = Math.floor(min/60), m = Math.round(min%60); return (h? h+" h ":"") + m + " min"; }
+function showMsg(el, cls, text){ el.className = "msg " + cls; el.textContent = text; }
+
+// ---------- Ubicaciones ----------
+function renderUbicaciones(sel){
+  const s = $("ubicacion"); const prev = sel || s.value || LS.get("ubicSel","");
+  s.innerHTML = "";
+  if (!ubicaciones.length){ const o = document.createElement("option"); o.value=""; o.textContent="(sin ubicaciones — agrega una)"; s.appendChild(o); }
+  ubicaciones.forEach(u => { const o = document.createElement("option"); o.value = u.nombre; o.textContent = u.nombre; s.appendChild(o); });
+  if (prev && ubicaciones.some(u => u.nombre === prev)) s.value = prev;
+  updateTarifa();
+}
+function ubicActual(){ return ubicaciones.find(u => u.nombre === $("ubicacion").value); }
+function updateTarifa(){
+  const u = ubicActual();
+  $("tarifaShow").value = u && isFinite(u.qkwh) ? q(u.qkwh,4) + " / kWh" : "Sin tarifa";
+  $("tarifaInfo").textContent = u ? [u.distribuidora, u.periodo].filter(Boolean).join(" · ") : "";
+  LS.set("ubicSel", $("ubicacion").value);
+  calc();
+}
+
+// ---------- Filamentos ----------
+function addFil(data){
+  const box = $("fils"); if (box.children.length >= 4) return;
+  const node = $("tplFil").content.firstElementChild.cloneNode(true);
+  const i = box.children.length;
+  node.querySelector(".tag").style.background = COLORS[i];
+  const mat = node.querySelector(".mat"), pre = node.querySelector(".precio"), pes = node.querySelector(".peso");
+  if (data && data.material) mat.value = data.material;
+  const fill = () => { const p = precios[mat.value]; if (p){ pre.value = p.precio ?? ""; pes.value = p.peso || 1000; } };
+  fill();
+  mat.addEventListener("change", () => { fill(); calc(); });
+  node.querySelectorAll("input").forEach(el => el.addEventListener("input", calc));
+  node.querySelector(".x").addEventListener("click", () => { if (box.children.length > 1){ node.remove(); recolor(); calc(); } });
+  box.appendChild(node); recolor(); calc();
+}
+function recolor(){ [...$("fils").children].forEach((n,i) => n.querySelector(".tag").style.background = COLORS[i]); $("btnAddFil").classList.toggle("hidden", $("fils").children.length >= 4); }
+function getFils(){
+  return [...$("fils").children].map((n,i) => ({
+    slot: i+1,
+    material: n.querySelector(".mat").value,
+    precio: num(n.querySelector(".precio").value),
+    peso: num(n.querySelector(".peso").value) || 1000,
+    gramos: num(n.querySelector(".gramos").value)
+  }));
+}
+
+// ---------- Cálculo ----------
+function costoElec(qkwh, kwh){ return isFinite(qkwh) ? kwh*qkwh : NaN; }
+let last = null;
+function calc(){
+  const w = (num($("desperdicio").value) || 0) / 100;
+  const fils = getFils();
+  let filCost = 0, despCost = 0, gramos = 0, filOk = true;
+  fils.forEach(f => {
+    if (!isFinite(f.gramos)) return;
+    gramos += f.gramos;
+    if (!isFinite(f.precio)) { filOk = false; return; }
+    const base = f.gramos * f.precio / f.peso;
+    f.costo = base*(1+w); filCost += base; despCost += base*w;
+  });
+  const min = parseTiempo($("tiempo").value);
+  $("tiempoHint").textContent = isFinite(min) ? "= " + fmtMin(min) + " (" + Math.round(min) + " min)" : "Pega el \"Total time\" del slicer.";
+  const watts = num($("watts").value) || 0;
+  const kwh = isFinite(min) ? watts/1000 * min/60 : NaN;
+  const u = ubicActual(); const qkwh = u ? u.qkwh : NaN;
+  const elec = costoElec(qkwh, kwh);
+  const perMin = isFinite(qkwh) ? watts/1000/60*qkwh : NaN;
+  const dir = filCost + despCost + (isFinite(elec) ? elec : 0);
+  const m = (num($("margen").value) || 0)/100;
+  const venta = dir*(1+m);
+
+  $("rFil").textContent = gramos ? q(filCost) + " · " + gramos.toFixed(1) + " g" : "—";
+  $("rDesp").textContent = gramos ? q(despCost) + " · " + (gramos*w).toFixed(1) + " g" : "—";
+  $("rElec").textContent = isFinite(elec) ? q(elec) : (isFinite(kwh) ? "falta tarifa" : "—");
+  $("rKwh").textContent = isFinite(kwh) ? kwh.toFixed(3) + " kWh" : "—";
+  $("rMin").textContent = isFinite(perMin) ? q(perMin,4) : "—";
+  $("rDir").textContent = q(dir);
+  $("rTotal").innerHTML = ""; $("rTotal").append(q(dir));
+  $("rPorGramo").textContent = gramos ? q(dir/gramos,3) + " por gramo de modelo" + (filOk ? "" : " · falta precio de algún filamento") : "";
+  $("kvVenta").classList.toggle("hidden", !(m > 0));
+  $("rVenta").textContent = q(venta);
+
+  // Comparación
+  const con = ubicaciones.filter(x => isFinite(x.qkwh));
+  const box = $("cmpBox");
+  if (con.length < 1 || !isFinite(kwh)) {
+    box.innerHTML = '<div class="hint">' + (con.length < 2 ? "Registra la tarifa de al menos dos ubicaciones para comparar." : "Ingresa el tiempo de impresión.") + '</div>';
+  } else {
+    const rows = con.map(x => ({n:x.nombre, t:x.qkwh, e:kwh*x.qkwh})).sort((a,b) => a.e-b.e);
+    const best = rows[0].e;
+    const t = document.createElement("table");
+    t.innerHTML = '<thead><tr><th>Ubicación</th><th class="n">Q/kWh</th><th class="n">Electricidad</th><th class="n">vs. más barata</th></tr></thead>';
+    const tb = document.createElement("tbody");
+    rows.forEach((r,i) => {
+      const tr = document.createElement("tr");
+      if (i === 0) tr.className = "best";
+      if (u && r.n === u.nombre) tr.classList.add("cur");
+      [r.n, q(r.t,4), q(r.e), i === 0 ? "más barata" : "+" + q(r.e-best)].forEach((v,j) => { const td = document.createElement("td"); td.textContent = v; if (j) td.className = "n"; tr.appendChild(td); });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb); box.innerHTML = ""; box.appendChild(t);
+    const h = document.createElement("div"); h.className = "hint"; h.style.marginTop = "8px";
+    h.textContent = "Mismo trabajo (" + kwh.toFixed(2) + " kWh) con la tarifa de cada ubicación.";
+    box.appendChild(h);
+  }
+
+  last = { fils, w, gramos, filCost, despCost, min, watts, kwh, u, qkwh, elec, perMin, dir, m, venta };
+}
+
+// ---------- Factura (PDF + manual) ----------
+function openFactura(nuevo){
+  const p = $("panelFactura"); p.classList.remove("hidden");
+  const u = nuevo ? null : ubicActual();
+  $("fUbic").value = u ? u.nombre : ""; $("fDist").value = u && u.distribuidora ? u.distribuidora : "EEGSA";
+  $("fTotal").value = ""; $("fKwh").value = ""; $("fPeriodo").value = "";
+  $("pdfMsg").className = "msg"; $("tarifaMsg").className = "msg"; fResult();
+  $("fUbic").focus();
+}
+function fResult(){
+  const t = num($("fTotal").value), k = num($("fKwh").value);
+  $("fResult").textContent = (t > 0 && k > 0) ? "→ " + q(t/k,4) + " por kWh" : "";
+}
+let pdfjsReady = null;
+function loadPdfJs(){
+  if (pdfjsReady) return pdfjsReady;
+  pdfjsReady = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; res(window.pdfjsLib); };
+    s.onerror = () => rej(new Error("No se pudo cargar el lector de PDF"));
+    document.head.appendChild(s);
+  });
+  return pdfjsReady;
+}
+async function leerPdf(file){
+  const msg = $("pdfMsg");
+  showMsg(msg, "warn", "Leyendo " + file.name + "…");
+  try {
+    const lib = await loadPdfJs();
+    const doc = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+    let text = "";
+    for (let i = 1; i <= Math.min(doc.numPages, 4); i++){
+      const pg = await doc.getPage(i); const c = await pg.getTextContent();
+      text += c.items.map(it => it.str).join(" ") + "\n";
+    }
+    text = text.replace(/\s+/g, " ");
+    if (text.trim().length < 20) { showMsg(msg, "err", "El PDF no tiene texto legible (parece escaneado o foto). Ingresa el total y los kWh a mano."); return; }
+    const r = extraerFactura(text);
+    if (r.total) $("fTotal").value = r.total.toFixed(2);
+    if (r.kwh) $("fKwh").value = Math.round(r.kwh);
+    if (r.periodo && !$("fPeriodo").value) $("fPeriodo").value = r.periodo;
+    fResult();
+    if (r.total && r.kwh) showMsg(msg, "ok", "Encontré total y consumo. Compáralos con la factura antes de guardar.");
+    else showMsg(msg, "warn", "Leí el PDF pero no encontré " + (!r.total && !r.kwh ? "el total ni los kWh" : !r.total ? "el total" : "los kWh") + ". Complétalo a mano.");
+  } catch (e) {
+    showMsg(msg, "err", "No se pudo leer el PDF (" + e.message + "). Ingresa los datos a mano.");
+  }
+}
+// Heurística para facturas EEGSA / Energuate. Se ajusta con una factura real de ejemplo.
+function extraerFactura(t){
+  const n = s => num(s);
+  let total = NaN, kwh = NaN, periodo = "";
+  const tPats = [
+    /total\s+a\s+pagar[^0-9]{0,40}?([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2}))/i,
+    /total\s+(?:del\s+)?(?:mes|factura|facturado)[^0-9]{0,40}?([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2}))/i,
+    /monto\s+a\s+pagar[^0-9]{0,40}?([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2}))/i,
+    /total[^0-9]{0,20}Q\.?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2}))/i
+  ];
+  for (const p of tPats){ const m = t.match(p); if (m){ total = n(m[1]); break; } }
+  const kPats = [
+    /consumo[^0-9]{0,40}?([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)\s*kwh/i,
+    /energ[ií]a[^0-9]{0,40}?([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)\s*kwh/i,
+    /kwh\s*(?:consumidos|facturados)?[^0-9]{0,15}([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)(?!\.\d)/i,
+    /([0-9]{1,3}(?:,[0-9]{3})*|[0-9]+)\s*kwh/i
+  ];
+  for (const p of kPats){ const m = t.match(p); if (m){ const v = n(m[1]); if (v > 0 && v < 1e6){ kwh = v; break; } } }
+  const pm = t.match(/(?:per[ií]odo|mes\s+de\s+consumo|facturaci[oó]n)[^A-Za-z0-9]{0,10}([A-Za-zÁÉÍÓÚáéíóú]+\.?\s*(?:de\s*)?\d{4}|\d{2}\/\d{2}\/\d{2,4}\s*(?:al|-|a)\s*\d{2}\/\d{2}\/\d{2,4})/i);
+  if (pm) periodo = pm[1];
+  return { total: isFinite(total) ? total : 0, kwh: isFinite(kwh) ? kwh : 0, periodo };
+}
+async function guardarTarifa(){
+  const nombre = $("fUbic").value.trim(), t = num($("fTotal").value), k = num($("fKwh").value);
+  const msg = $("tarifaMsg");
+  if (!nombre) return showMsg(msg, "err", "Escribe el nombre de la ubicación.");
+  if (!(t > 0 && k > 0)) return showMsg(msg, "err", "Ingresa el total (Q) y los kWh de la factura.");
+  const u = { nombre, distribuidora: $("fDist").value, total: t, kwh: k, qkwh: t/k, periodo: $("fPeriodo").value.trim() };
+  if (URL_API){
+    showMsg(msg, "warn", "Guardando en Google Sheets…");
+    try { await api({ tipo: "tarifa", ubicacion: u }); }
+    catch(e){ return showMsg(msg, "err", e.message); }
+  }
+  const i = ubicaciones.findIndex(x => x.nombre.toLowerCase() === nombre.toLowerCase());
+  if (i >= 0) ubicaciones[i] = u; else ubicaciones.push(u);
+  LS.set("ubicaciones", ubicaciones);
+  renderUbicaciones(nombre);
+  showMsg(msg, "ok", "Tarifa guardada: " + q(u.qkwh,4) + " / kWh.");
+  setTimeout(() => $("panelFactura").classList.add("hidden"), 1200);
+}
+
+// ---------- API Google Sheets ----------
+async function api(body){
+  body.pin = $("pin").value.trim();
+  if (!body.pin) throw new Error("Ingresa el PIN de acceso.");
+  LS.set("pin", body.pin);
+  const r = await fetch(URL_API, { method: "POST", body: JSON.stringify(body) });   // text/plain: sin preflight CORS
+  let j; try { j = await r.json(); } catch(e){ throw new Error("Respuesta inválida del servidor."); }
+  if (!j.ok) throw new Error(j.error || "Error al guardar.");
+  return j;
+}
+async function cargarDatos(){
+  if (!URL_API) return;
+  try {
+    const r = await fetch(URL_API + "?accion=datos");
+    const j = await r.json();
+    if (j.ok){
+      if (Array.isArray(j.ubicaciones)) { ubicaciones = j.ubicaciones.filter(u => u.nombre).map(u => ({...u, qkwh: num(u.qkwh)})); LS.set("ubicaciones", ubicaciones); }
+      if (j.materiales) { j.materiales.forEach(m => { if (m.material && isFinite(num(m.precio))) precios[m.material] = { precio: num(m.precio), peso: num(m.peso) || 1000 }; }); LS.set("precios", precios); }
+      renderUbicaciones();
+      [...$("fils").children].forEach(n => n.querySelector(".mat").dispatchEvent(new Event("change")));
+      $("mode").textContent = "Conectado a Google Sheets"; $("mode").classList.add("on");
+    }
+  } catch(e){ $("mode").textContent = "Sin conexión a Sheets · modo local"; }
+}
+async function registrar(){
+  calc();
+  const L = last, msg = $("regMsg");
+  if (!URL_API) return showMsg(msg, "warn", "Falta conectar Google Sheets (config.js). El cálculo funciona, pero no se registra.");
+  if (!L.gramos) return showMsg(msg, "err", "Ingresa los gramos de al menos un filamento.");
+  if (!isFinite(L.min)) return showMsg(msg, "err", "Ingresa el tiempo de impresión.");
+  if (!L.u || !isFinite(L.qkwh)) return showMsg(msg, "err", "Elige una ubicación con tarifa.");
+  const fils = L.fils.filter(f => isFinite(f.gramos)).map(f => ({ slot: f.slot, material: f.material, gramos: f.gramos, gramosConDesperdicio: f.gramos*(1+L.w), precioRollo: f.precio, pesoRollo: f.peso, costo: f.costo || 0 }));
+  const body = {
+    tipo: "impresion",
+    impresion: {
+      fecha: $("fecha").value, proyecto: $("proyecto").value.trim(), pieza: $("pieza").value.trim(),
+      ubicacion: L.u.nombre, maquina: $("maquina").value.trim(),
+      materiales: fils.map(f => f.material + " " + f.gramos.toFixed(1) + " g").join("; "),
+      gramos: L.gramos, desperdicioPct: L.w*100, gramosConDesperdicio: L.gramos*(1+L.w),
+      costoFilamento: L.filCost + L.despCost, minutos: L.min, perfil: $("perfil").selectedOptions[0].textContent,
+      watts: L.watts, kwh: L.kwh, qkwh: L.qkwh, costoElectricidad: L.elec, costoDirecto: L.dir,
+      margenPct: L.m*100, precioSugerido: L.venta, notas: $("notas").value.trim()
+    },
+    filamentos: fils
+  };
+  const btn = $("btnRegistrar"); btn.disabled = true; showMsg(msg, "warn", "Registrando…");
+  try {
+    await api(body);
+    // recordar precios usados
+    const precioUpd = [];
+    L.fils.forEach(f => { if (isFinite(f.precio)) { precios[f.material] = { precio: f.precio, peso: f.peso }; precioUpd.push({material: f.material, precio: f.precio, peso: f.peso}); } });
+    LS.set("precios", precios);
+    showMsg(msg, "ok", "Impresión registrada · " + q(L.dir) + ".");
+    [...$("fils").children].forEach(n => n.querySelector(".gramos").value = "");
+    $("tiempo").value = ""; $("pieza").value = ""; $("notas").value = ""; calc();
+  } catch(e){ showMsg(msg, "err", e.message); }
+  btn.disabled = false;
+}
+
+// ---------- Eventos ----------
+$("fecha").value = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+$("pin").value = LS.get("pin", "");
+if (!URL_API) $("pinBox").classList.add("hidden");
+$("ubicacion").addEventListener("change", updateTarifa);
+$("btnFactura").addEventListener("click", () => openFactura(false));
+$("btnNuevaUbic").addEventListener("click", () => openFactura(true));
+$("btnCancelFactura").addEventListener("click", () => $("panelFactura").classList.add("hidden"));
+$("btnGuardarTarifa").addEventListener("click", guardarTarifa);
+["fTotal","fKwh"].forEach(id => $(id).addEventListener("input", fResult));
+$("drop").addEventListener("click", () => $("pdfFile").click());
+$("pdfFile").addEventListener("change", e => { if (e.target.files[0]) leerPdf(e.target.files[0]); e.target.value = ""; });
+$("drop").addEventListener("dragover", e => { e.preventDefault(); });
+$("drop").addEventListener("drop", e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) leerPdf(f); });
+$("btnAddFil").addEventListener("click", () => addFil());
+$("perfil").addEventListener("change", () => { const v = $("perfil").value; if (v !== "custom") $("watts").value = v; else $("watts").focus(); LS.set("perfil", v); calc(); });
+$("watts").addEventListener("input", () => { const v = $("watts").value; if (v !== $("perfil").value) { $("perfil").value = "custom"; LS.set("perfil","custom"); } LS.set("watts", v); calc(); });
+["tiempo","desperdicio","margen"].forEach(id => $(id).addEventListener("input", calc));
+$("btnRegistrar").addEventListener("click", registrar);
+
+const pf = LS.get("perfil", "250"); $("perfil").value = pf; $("watts").value = pf !== "custom" ? pf : LS.get("watts", "250");
+if (URL_API) $("mode").textContent = "Conectando…";
+addFil();
+renderUbicaciones();
+cargarDatos();
+
+// Expuesto para pruebas
+window.__bb3d = { parseTiempo, extraerFactura, calc: () => (calc(), last) };
+})();
+</script>
+</body>
+</html>
